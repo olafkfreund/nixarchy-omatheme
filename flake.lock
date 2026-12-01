@@ -39,11 +39,11 @@
     "omarchroma": {
       "flake": false,
       "locked": {
-        "lastModified": 1794695776,
-        "narHash": "sha256-jSt/bZatO2mEpYZjGCNnafwpU+11jH4G9qLUM/lV/nM=",
+        "lastModified": 1796090012,
+        "narHash": "sha256-agLONKljrubKk6lri/yWndbTnKmJ7YyYWVzj0cM52RA=",
         "owner": "NobleDoodle",
         "repo": "omarchroma",
-        "rev": "594bdf260c0c0d89adc760a73c9091494d52c8e0",
+        "rev": "195269b404312c9ee883a3e67690c03a32793c44",
         "type": "github"
       },
       "original": {
