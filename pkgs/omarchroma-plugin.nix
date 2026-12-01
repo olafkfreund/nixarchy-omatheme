@@ -1,6 +1,7 @@
 {
   lib,
   stdenvNoCC,
+  bash,
   coreutils,
   jq,
   engine,
@@ -19,6 +20,11 @@ stdenvNoCC.mkDerivation {
     substituteInPlace Panel.qml \
       --replace-fail '/usr/bin/hyprchroma' '${engine}/bin/hyprchroma' \
       --replace-fail '"/usr/bin/test"' '"${coreutils}/bin/test"' \
+      --replace-fail '"/usr/bin/timeout"' '"${coreutils}/bin/timeout"' \
+      --replace-fail '"/usr/bin/head"' '"${coreutils}/bin/head"' \
+      --replace-fail 'PATH: "/usr/bin"' 'PATH: "${coreutils}/bin"' \
+      --replace-fail '"/usr/bin/bash"' '"${bash}/bin/bash"' \
+      --replace-fail '/usr/share/omarchy/bin/omarchy-theme-set-qt' '/run/current-system/sw/share/omarchy/bin/omarchy-theme-set-qt' \
       --replace-fail '"/usr/bin:/usr/share/omarchy/bin"' \
         '"${engine}/bin:${coreutils}/bin:/run/current-system/sw/bin"'
   '';
