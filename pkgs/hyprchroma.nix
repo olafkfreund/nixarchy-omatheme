@@ -173,7 +173,13 @@ stdenvNoCC.mkDerivation {
         + marker,
         1,
     )
-    old = '  settings_key=$(target_key "$target") || fail "unknown target: $target"\n'
+    # The 4.6 refusal is part of the anchor: it must run before the cached exit.
+    old = (
+        '  settings_key=$(target_key "$target") || fail "unknown target: $target"\n'
+        '  if [[ $target == qt-kde && $set_enabled == true ]] && omarchy_themes_qt; then\n'
+        '    fail "Qt and KDE stays off: Omarchy 4.6 themes Qt apps itself (Icons still reaches them)"\n'
+        '  fi\n'
+    )
     assert old in text, "hyprchroma set-enabled block was not found"
     text = text.replace(
         old,
@@ -185,7 +191,7 @@ stdenvNoCC.mkDerivation {
         + '      [[ $status_key == pear ]] && status_key=pearDesktop\n'
         + '      if [[ $set_enabled == true ]]; then\n'
         + '        jq -e --arg key "$status_key" \'.[$key] != null\' "$STATUS_FILE" >/dev/null 2>&1 && exit 0\n'
-        + '      elif [[ $target != dark-reader && ( $target != qt-kde || -e /run/current-system/sw/share/omarchy/bin/omarchy-theme-set-qt ) ]]; then\n'
+        + '      elif [[ $target != dark-reader && ( $target != qt-kde || ( -e /run/current-system/sw/share/omarchy/bin/omarchy-theme-set-qt && ! -e "''${XDG_DATA_HOME:-$HOME/.local/share}/color-schemes/Hyprchroma.colors" && ! -e "''${XDG_DATA_HOME:-$HOME/.local/share}/icons/Omarchroma/index.theme" ) ) ]]; then\n'
         + '        exit 0\n'
         + '      fi\n'
         + '    fi\n'
@@ -336,6 +342,17 @@ stdenvNoCC.mkDerivation {
         '        name = os.path.basename(os.readlink(f"/proc/{pid}/exe")).removesuffix(" (deleted)")\n'
         '        wrapped = re.fullmatch(r"\\.(.+)-wrapped", name)\n'
         '        return wrapped.group(1) if wrapped else name', 1)
+    # A read-only quickCss.css (Home Manager) must not fail the whole sync.
+    for old in ('                atomic_write(real, rest.encode())\n',
+                '            atomic_write(real, new.encode(), None if exists else 0o644)\n'):
+        assert old in text, "vesktop QuickCSS write was not found"
+        indent = old[:len(old) - len(old.lstrip())]
+        text = text.replace(old,
+            f'{indent}try:\n'
+            f'    {old}'
+            f'{indent}except OSError:\n'
+            f'{indent}    notes.append(f"{{path}} could not be written (read-only, e.g. managed by Home Manager); left alone")\n'
+            f'{indent}    continue\n', 1)
     path.write_text(text)
 
     path = Path("lib/hyprchroma-dark-reader")

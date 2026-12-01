@@ -44,7 +44,8 @@ PY
 # b. The default build ships the real Icons helper without Pillow: status and revert
 # work, and an apply that has an app icon to draw stops with the helper's own message.
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+# (k) makes a directory read-only; give it back so the cleanup can remove it.
+trap 'chmod -R u+w "$tmp"; rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/home/.local/share/applications" "$tmp/share/icons/Reversal/places/scalable" \
   "$tmp/share/icons/Reversal-dark" "$tmp/share/icons/hicolor/48x48/apps"
 printf '[Icon Theme]\nName=Reversal\n' > "$tmp/share/icons/Reversal/index.theme"
@@ -86,8 +87,9 @@ done
 
 # e. A recorded off browsers/thunderbird exits early: running their revert at every
 # service start marked a theme change and listed every window as stale.
-# qt-kde joins them only where Omarchy themes Qt itself (4.6).
-grep -qF 'elif [[ $target != dark-reader && ( $target != qt-kde || -e /run/current-system/sw/share/omarchy/bin/omarchy-theme-set-qt ) ]]; then' "$bin"
+# qt-kde joins them only where Omarchy themes Qt itself (4.6) and its revert is done.
+grep -qF 'elif [[ $target != dark-reader && ( $target != qt-kde || ( -e /run/current-system/sw/share/omarchy/bin/omarchy-theme-set-qt && ! -e "${XDG_DATA_HOME:-$HOME/.local/share}/color-schemes/Hyprchroma.colors" && ! -e "${XDG_DATA_HOME:-$HOME/.local/share}/icons/Omarchroma/index.theme" ) ) ]]; then' "$bin" ||
+  { echo "the qt-kde early exit is not the expected one" >&2; exit 1; }
 
 # f. Icons stays off even when settings record it on (an earlier Arch install).
 grep -qF '[[ $key == icons ]] && return 1' "$bin"
@@ -124,3 +126,23 @@ printf '%s' "$out" | python3 -I -c 'import json, sys
 s = json.load(sys.stdin)
 assert s["sets"]["reversal"]["installed"] and s["sets"]["adwaita"]["installed"] and s["icon_set"] == "adwaita"' ||
   { echo "default icon set is not adwaita: $out" >&2; exit 1; }
+
+# k. A read-only quickCss.css (a Home Manager store link) is reported, not fatal.
+vesktop="$tmp/vesktop"
+mkdir -p "$vesktop/home/.config/vesktop/settings" "$vesktop/ro" "$vesktop/state" "$vesktop/data"
+printf '.mine { color: red; }\n' > "$vesktop/ro/quickCss.css"
+cp "$vesktop/ro/quickCss.css" "$vesktop/before.css"
+ln -s "$vesktop/ro/quickCss.css" "$vesktop/home/.config/vesktop/settings/quickCss.css"
+chmod 555 "$vesktop/ro"
+printf ':root { --om: #000; }\n' > "$vesktop/data/vesktop-theme.css"
+out=$(env -i HOME="$vesktop/home" XDG_CONFIG_HOME="$vesktop/home/.config" \
+  "$lib/hyprchroma-state" --state-dir "$vesktop/state" --data-dir "$vesktop/data" sync-vesktop 2>&1) ||
+  { echo "sync-vesktop failed on a read-only quickCss.css: $out" >&2; exit 1; }
+[[ ${out%%$'\n'*} == failed ]] || { echo "sync-vesktop did not report failed: $out" >&2; exit 1; }
+cmp -s "$vesktop/before.css" "$vesktop/ro/quickCss.css" || { echo "the read-only quickCss.css changed" >&2; exit 1; }
+
+# l. The 4.6 refusal runs before the cached-success exit.
+refusal=$(grep -nF '[[ $target == qt-kde && $set_enabled == true ]] && omarchy_themes_qt' "$bin" | cut -d: -f1) || true
+cached=$(grep -nF 'recorded=$(jq' "$bin" | cut -d: -f1) || true
+[[ -n $refusal && -n $cached ]] && (( refusal < cached )) ||
+  { echo "qt-kde refusal (line ${refusal:-none}) is not before the cached exit (line ${cached:-none})" >&2; exit 1; }
