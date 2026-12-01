@@ -87,8 +87,8 @@ done
 
 # e. A recorded off browsers/thunderbird exits early: running their revert at every
 # service start marked a theme change and listed every window as stale.
-# qt-kde joins them only where Omarchy themes Qt itself (4.6) and its revert is done.
-grep -qF 'elif [[ $target != dark-reader && ( $target != qt-kde || ( -e /run/current-system/sw/share/omarchy/bin/omarchy-theme-set-qt && ! -e "${XDG_DATA_HOME:-$HOME/.local/share}/color-schemes/Hyprchroma.colors" && ! -e "${XDG_DATA_HOME:-$HOME/.local/share}/icons/Omarchroma/index.theme" ) ) ]]; then' "$bin" ||
+# qt-kde joins them only where Omarchy themes Qt itself (4.6).
+grep -qF 'elif [[ $target != dark-reader && ( $target != qt-kde || -e /run/current-system/sw/share/omarchy/bin/omarchy-theme-set-qt ) ]]; then' "$bin" ||
   { echo "the qt-kde early exit is not the expected one" >&2; exit 1; }
 
 # f. Icons stays off even when settings record it on (an earlier Arch install).
@@ -135,11 +135,22 @@ cp "$vesktop/ro/quickCss.css" "$vesktop/before.css"
 ln -s "$vesktop/ro/quickCss.css" "$vesktop/home/.config/vesktop/settings/quickCss.css"
 chmod 555 "$vesktop/ro"
 printf ':root { --om: #000; }\n' > "$vesktop/data/vesktop-theme.css"
-out=$(env -i HOME="$vesktop/home" XDG_CONFIG_HOME="$vesktop/home/.config" \
-  "$lib/hyprchroma-state" --state-dir "$vesktop/state" --data-dir "$vesktop/data" sync-vesktop 2>&1) ||
-  { echo "sync-vesktop failed on a read-only quickCss.css: $out" >&2; exit 1; }
+sync_vesktop() {
+  env -i HOME="$vesktop/home" XDG_CONFIG_HOME="$vesktop/home/.config" \
+    "$lib/hyprchroma-state" --state-dir "$vesktop/state" --data-dir "$vesktop/data" sync-vesktop "$@" 2>&1
+}
+out=$(sync_vesktop) || { echo "sync-vesktop failed on a read-only quickCss.css: $out" >&2; exit 1; }
 [[ ${out%%$'\n'*} == failed ]] || { echo "sync-vesktop did not report failed: $out" >&2; exit 1; }
 cmp -s "$vesktop/before.css" "$vesktop/ro/quickCss.css" || { echo "the read-only quickCss.css changed" >&2; exit 1; }
+# A block written while writable, then locked: the revert cannot take it out.
+chmod 755 "$vesktop/ro"
+out=$(sync_vesktop) && [[ ${out%%$'\n'*} == synchronized ]] && grep -qF 'Omarchroma: begin' "$vesktop/ro/quickCss.css" ||
+  { echo "sync-vesktop did not write its block: $out" >&2; exit 1; }
+cp "$vesktop/ro/quickCss.css" "$vesktop/before.css"
+chmod 555 "$vesktop/ro"
+out=$(sync_vesktop --revert) || { echo "sync-vesktop --revert failed on a read-only quickCss.css: $out" >&2; exit 1; }
+[[ ${out%%$'\n'*} == failed ]] || { echo "sync-vesktop --revert did not report failed: $out" >&2; exit 1; }
+cmp -s "$vesktop/before.css" "$vesktop/ro/quickCss.css" || { echo "the revert changed the read-only quickCss.css" >&2; exit 1; }
 
 # l. The 4.6 refusal runs before the cached-success exit.
 refusal=$(grep -nF '[[ $target == qt-kde && $set_enabled == true ]] && omarchy_themes_qt' "$bin" | cut -d: -f1) || true

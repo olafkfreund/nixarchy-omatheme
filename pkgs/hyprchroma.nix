@@ -191,7 +191,7 @@ stdenvNoCC.mkDerivation {
         + '      [[ $status_key == pear ]] && status_key=pearDesktop\n'
         + '      if [[ $set_enabled == true ]]; then\n'
         + '        jq -e --arg key "$status_key" \'.[$key] != null\' "$STATUS_FILE" >/dev/null 2>&1 && exit 0\n'
-        + '      elif [[ $target != dark-reader && ( $target != qt-kde || ( -e /run/current-system/sw/share/omarchy/bin/omarchy-theme-set-qt && ! -e "''${XDG_DATA_HOME:-$HOME/.local/share}/color-schemes/Hyprchroma.colors" && ! -e "''${XDG_DATA_HOME:-$HOME/.local/share}/icons/Omarchroma/index.theme" ) ) ]]; then\n'
+        + '      elif [[ $target != dark-reader && ( $target != qt-kde || -e /run/current-system/sw/share/omarchy/bin/omarchy-theme-set-qt ) ]]; then\n'
         + '        exit 0\n'
         + '      fi\n'
         + '    fi\n'
@@ -353,6 +353,10 @@ stdenvNoCC.mkDerivation {
             f'{indent}except OSError:\n'
             f'{indent}    notes.append(f"{{path}} could not be written (read-only, e.g. managed by Home Manager); left alone")\n'
             f'{indent}    continue\n', 1)
+    # Only a folder that was reverted reaches done, so a skipped one is a failure.
+    old = '    if revert:\n        return "reverted", "; ".join(notes)\n'
+    assert old in text, "vesktop revert return was not found"
+    text = text.replace(old, old.replace('return "reverted",', 'return ("failed" if len(done) < len(dirs) else "reverted"),'), 1)
     path.write_text(text)
 
     path = Path("lib/hyprchroma-dark-reader")
