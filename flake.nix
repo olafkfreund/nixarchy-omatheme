@@ -171,6 +171,22 @@
               p: (p.name or "") == package.name
             ) system.config.home-manager.users.test.home.packages;
           iconsSystem = makeTestSystem [ { programs.nixarchyThemeEngine.icons.enable = true; } ];
+          iconsReversalSystem = makeTestSystem [
+            {
+              programs.nixarchyThemeEngine.icons.enable = true;
+              programs.nixarchyThemeEngine.icons.reversal.enable = true;
+            }
+          ];
+          qtKdeSystem = makeTestSystem [ { programs.nixarchyThemeEngine.targets.qtKde = true; } ];
+          themeWarnings =
+            testSystem:
+            builtins.filter (
+              warning: builtins.match "programs\\.nixarchyThemeEngine.*" warning != null
+            ) testSystem.config.warnings;
+          hasCommand =
+            testSystem: pattern:
+            builtins.any (command: builtins.match pattern command != null)
+              (serviceFor testSystem).Service.ExecStartPre;
           # nixarchy sets the package with mkDefault; Icons must still get its build.
           iconsUnderHostDefaultSystem = makeTestSystem [
             (
@@ -293,7 +309,7 @@
               }
               ''
                 ${self.packages.${system}.default}/bin/hyprchroma --help |
-                  ${pkgs.gnugrep}/bin/grep -F -- '[--target=gtk|qt-kde|dark-reader|pear|flatpak|browsers|thunderbird|icons]'
+                  ${pkgs.gnugrep}/bin/grep -F -- '[--target=gtk|qt-kde|dark-reader|pear|flatpak|browsers|thunderbird|vesktop|icons]'
                 touch $out
               '';
           electronRuntimeTest =
@@ -541,11 +557,19 @@
                 assert builtins.any (
                   command: builtins.match ".*--target=thunderbird --set-enabled=true --quiet" command != null
                 ) (serviceFor noStylixSystem).Service.ExecStartPre;
+                # Qt/KDE is off by default; enabled, a refusal must not stop the daemon.
+                assert !noStylixSystem.config.programs.nixarchyThemeEngine.targets.qtKde;
+                assert !hasCommand noStylixSystem "-.*--target=qt-kde.*";
+                assert hasCommand noStylixSystem ".*--target=vesktop --set-enabled=true --quiet";
+                assert themeWarnings noStylixSystem == [ ];
+                assert builtins.length (themeWarnings qtKdeSystem) == 1;
+                assert hasCommand qtKdeSystem "-.*--target=qt-kde --set-enabled=true --quiet";
                 assert iconsCommands noStylixSystem == [ revertIcons ];
                 assert iconsCommands targetSystem == [ revertIcons ];
                 assert iconsCommands iconsSystem == [ ];
                 assert !hasPackageMatching noStylixSystem "(reversal|yaru).*";
-                assert hasPackageMatching iconsSystem "reversal-icon-theme.*";
+                assert !hasPackageMatching iconsSystem "reversal-icon-theme.*";
+                assert hasPackageMatching iconsReversalSystem "reversal-icon-theme.*";
                 assert hasPackageMatching iconsSystem "yaru-.*";
                 assert pluginOf noStylixSystem == self.packages.${system}.omarchroma-plugin.drvPath;
                 assert pluginOf iconsSystem == pluginWithIcons.drvPath;
@@ -564,7 +588,7 @@
                 assert (serviceFor noStylixSystem).Service.CPUWeight == 1000;
                 assert hasPackage noStylixSystem pkgs.adw-gtk3;
                 assert !hasPackage targetSystem pkgs.adw-gtk3;
-                assert hasPackage noStylixSystem pkgs.kdePackages.breeze-icons;
+                assert hasPackage qtKdeSystem pkgs.kdePackages.breeze-icons;
                 assert !hasPackage targetSystem pkgs.kdePackages.breeze-icons;
                 assert builtins.any (
                   command: command == "${self.packages.${system}.default}/bin/hyprchroma electron status"

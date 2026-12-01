@@ -57,6 +57,9 @@ icons() {
   env -i HOME="$tmp/home" XDG_DATA_DIRS="$tmp/share" HYPRCHROMA_ICONS_ISOLATED=1 \
     "$lib/hyprchroma-icons" "$@"
 }
+# Only Reversal is installed here, so choose it: the default set is Adwaita.
+mkdir -p "$tmp/home/.local/state/hyprchroma/icons"
+printf '{"icon_set": "reversal"}' > "$tmp/home/.local/state/hyprchroma/icons/settings.json"
 out=$(icons status 2>&1) || { echo "icons status failed: $out" >&2; exit 1; }
 printf '%s' "$out" | python3 -I -c 'import json, sys; assert json.load(sys.stdin)["theme"] == "Omarchroma-Icons"' ||
   { echo "icons status is not JSON: $out" >&2; exit 1; }
@@ -83,7 +86,41 @@ done
 
 # e. A recorded off browsers/thunderbird exits early: running their revert at every
 # service start marked a theme change and listed every window as stale.
-grep -qF 'elif [[ $target != dark-reader && $target != qt-kde ]]; then' "$bin"
+# qt-kde joins them only where Omarchy themes Qt itself (4.6).
+grep -qF 'elif [[ $target != dark-reader && ( $target != qt-kde || -e /run/current-system/sw/share/omarchy/bin/omarchy-theme-set-qt ) ]]; then' "$bin"
 
 # f. Icons stays off even when settings record it on (an earlier Arch install).
 grep -qF '[[ $key == icons ]] && return 1' "$bin"
+
+# g. A stored set that is not installed falls back to Adwaita.
+mkdir -p "$tmp/bare/.local/state/hyprchroma/icons" "$tmp/bare-share"
+printf '{"icon_set": "reversal"}' > "$tmp/bare/.local/state/hyprchroma/icons/settings.json"
+out=$(env -i HOME="$tmp/bare" XDG_DATA_DIRS="$tmp/bare-share" HYPRCHROMA_ICONS_ISOLATED=1 \
+  "$lib/hyprchroma-icons" status 2>&1) || { echo "icons status failed: $out" >&2; exit 1; }
+printf '%s' "$out" | python3 -I -c 'import json, sys; assert json.load(sys.stdin)["icon_set"] == "adwaita"' ||
+  { echo "icon set did not fall back to adwaita: $out" >&2; exit 1; }
+
+# h. install_hooks leaves a Home Manager link to the shipped hook alone. A text
+# check: in the sandbox install-hooks returns before it touches any hook.
+for line in 'resolved=$(readlink -f -- "$destination"' 'cmp -s "$source" "$resolved"'; do
+  grep -qF -- "$line" "$bin" || { echo "hook skip is missing: $line" >&2; exit 1; }
+done
+
+# i. Files the 4.2.0 runtime refuses to start, or to recognise its hooks, without.
+share="$HYPRCHROMA_PACKAGE/share/hyprchroma"
+for file in "$share/hooks/hyprchroma.sha256" "$share/vesktop-theme.css.template"; do
+  [[ -f $file ]] || { echo "missing $file" >&2; exit 1; }
+done
+[[ -x $lib/hyprchroma-filemanager ]] || { echo "missing $lib/hyprchroma-filemanager" >&2; exit 1; }
+
+# j. With nothing stored and both sets installed, the default is Adwaita.
+mkdir -p "$tmp/fresh" "$tmp/both-share/icons/Reversal" "$tmp/both-share/icons/Adwaita"
+for name in Reversal Adwaita; do
+  printf '[Icon Theme]\nName=%s\n' "$name" > "$tmp/both-share/icons/$name/index.theme"
+done
+out=$(env -i HOME="$tmp/fresh" XDG_DATA_DIRS="$tmp/both-share" HYPRCHROMA_ICONS_ISOLATED=1 \
+  "$lib/hyprchroma-icons" status 2>&1) || { echo "icons status failed: $out" >&2; exit 1; }
+printf '%s' "$out" | python3 -I -c 'import json, sys
+s = json.load(sys.stdin)
+assert s["sets"]["reversal"]["installed"] and s["sets"]["adwaita"]["installed"] and s["icon_set"] == "adwaita"' ||
+  { echo "default icon set is not adwaita: $out" >&2; exit 1; }
