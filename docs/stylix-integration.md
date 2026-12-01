@@ -42,16 +42,20 @@ Hyprchroma currently synchronizes the targets it actually implements:
 ```nix
 programs.nixarchyThemeEngine.targets = {
   gtk = true;
-  qtKde = true;
+  qtKde = false;
   darkReader = true;
   pear = true;
+  vesktop = true;
   flatpak = false;
   browsers = false;
 };
 ```
 
-The first four targets are enabled by default. Flatpak is opt-in because it
-changes files through the desktop portal and affects sandboxed applications.
+`gtk`, `darkReader`, `pear` and `vesktop` are enabled by default. `qtKde` is
+off: Omarchy 4.6 and later theme Qt themselves, and Omarchroma refuses the
+target there. Vesktop reports `failed` when Home Manager manages its
+`quickCss.css`. Flatpak is opt-in because it changes files through the desktop
+portal and affects sandboxed applications.
 The module applies these settings when the user service starts, then the
 daemon follows subsequent Omarchy theme changes.
 
@@ -66,7 +70,8 @@ structure remains declarative, while mutable palette files under
 `~/.config/omarchy/runtime` are refreshed on the next prompt event. Changing a
 theme therefore does not require a rebuild.
 
-GTK and Qt/KDE are synchronized through their native user configuration files.
+GTK, and Qt/KDE when enabled, are synchronized through their native user
+configuration files.
 The active palette is also available at:
 
 ```text
@@ -90,7 +95,7 @@ VS Code is an opt-in Electron adapter. It updates only generated entries in
 until a verified adapter exists. Electron states for VS Code, Discord, Slack,
 and Obsidian are recorded in `~/.local/state/hyprchroma/electron.json`.
 Discord, Slack, and Obsidian are explicitly reported as unsupported and remain
-inert.
+inert; Vesktop is covered by `targets.vesktop` instead.
 
 ## Import boundary
 

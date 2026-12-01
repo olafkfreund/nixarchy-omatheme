@@ -80,6 +80,9 @@ class Fixture:
         self.apps.mkdir(parents=True)
         self.state = self.home / ".local/state/hyprchroma/icons"
         self.public = self.home / ".local/share/icons"
+        # These cases are about Reversal; the default set is Adwaita.
+        self.state.mkdir(parents=True)
+        (self.state / "settings.json").write_text(json.dumps({"icon_set": "reversal"}))
 
     def theme(self, name, face, shade="#f08705"):
         theme = self.share / "icons" / name

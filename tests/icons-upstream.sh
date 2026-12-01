@@ -18,6 +18,9 @@ cp "$PLUGIN_PANEL" "$repo/Panel.qml"
 cp "$UPSTREAM_TESTS/lib-omarchy.sh" "$UPSTREAM_TESTS/test-icons.sh" "$UPSTREAM_TESTS/test-icons-untrusted.sh" "$repo/tests/"
 chmod u+w -R "$repo"
 
+# The suites assume upstream's default set, Reversal; ours is Adwaita (#73, D4).
+sed -i 's/^_DEFAULT_SETTINGS = {"icon_set": "adwaita"/_DEFAULT_SETTINGS = {"icon_set": "reversal"/' "$repo/lib/hyprchroma-icons"
+
 # Dropped: from "setup offers Reversal" to the next "# ---" header. Those cases
 # run bin/hyprchroma-setup, which this package does not ship (it installs
 # through Nix), and grep Panel.qml for the Arch install offer step 4 removed.

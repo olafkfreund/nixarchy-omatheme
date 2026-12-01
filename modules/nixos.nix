@@ -54,10 +54,16 @@ let
       name = "thunderbird";
       enabled = cfg.targets.thunderbird;
     }
+    {
+      name = "vesktop";
+      enabled = cfg.targets.vesktop;
+    }
   ];
   targetCommands = map (
     target:
-    "${cfg.package}/bin/hyprchroma --target=${target.name} --set-enabled=${lib.boolToString target.enabled} --quiet"
+    # Omarchy 4.6 refuses an enabled qt-kde; that must not stop hyprchromad.
+    lib.optionalString (target.name == "qt-kde" && target.enabled) "-"
+    + "${cfg.package}/bin/hyprchroma --target=${target.name} --set-enabled=${lib.boolToString target.enabled} --quiet"
   ) runtimeTargets;
   shellTargetsEnabled =
     cfg.targets.starship || cfg.targets.bash || cfg.targets.zsh || cfg.targets.fish;
@@ -110,7 +116,9 @@ in
       description = "User whose Omarchy graphical session owns the theme engine.";
     };
 
-    icons.enable = lib.mkEnableOption "icon recoloring (installs the Reversal and Yaru icon themes and builds the engine with its image helpers)";
+    icons.enable = lib.mkEnableOption "icon recoloring (Adwaita, plus Yaru; builds the engine with its image helpers)";
+
+    icons.reversal.enable = lib.mkEnableOption "the Reversal icon set for Icons (about 1.1 GiB)";
 
     package = lib.mkOption {
       type = lib.types.package;
@@ -158,8 +166,8 @@ in
 
       qtKde = lib.mkOption {
         type = lib.types.bool;
-        default = true;
-        description = "Synchronize Qt and KDE colors at runtime.";
+        default = false;
+        description = "Synchronize Qt and KDE colors at runtime. Omarchy 4.6 and later (current Nixarchy) theme Qt themselves, and Omarchroma refuses this there.";
       };
 
       darkReader = lib.mkOption {
@@ -190,6 +198,12 @@ in
         type = lib.types.bool;
         default = true;
         description = "Synchronize Thunderbird profiles at runtime.";
+      };
+
+      vesktop = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Synchronize Vesktop (Discord) QuickCSS at runtime.";
       };
 
       kitty = lib.mkOption {
@@ -274,6 +288,8 @@ in
       }
     ];
 
+    warnings = lib.optional cfg.targets.qtKde "programs.nixarchyThemeEngine.targets.qtKde: Omarchy 4.6 and later theme Qt themselves; Omarchroma refuses this target there.";
+
     home-manager.users.${cfg.user} = {
       home.packages = [
         cfg.package
@@ -283,10 +299,10 @@ in
       ]
       ++ lib.optional cfg.targets.gtk pkgs.adw-gtk3
       ++ lib.optional cfg.targets.qtKde pkgs.kdePackages.breeze-icons
-      ++ lib.optionals cfg.icons.enable [
-        (pkgs.reversal-icon-theme.override { colorVariants = [ "all" ]; })
-        pkgs.yaru-theme
-      ];
+      ++ lib.optional (cfg.icons.enable && cfg.icons.reversal.enable) (
+        pkgs.reversal-icon-theme.override { colorVariants = [ "all" ]; }
+      )
+      ++ lib.optional cfg.icons.enable pkgs.yaru-theme;
 
       xdg.dataFile = lib.mkIf cfg.targets.neovim {
         "nvim/site/plugin/nixarchy-theme.lua".source =

@@ -96,6 +96,13 @@ stdenvNoCC.mkDerivation {
     done
     substituteInPlace bin/hyprchroma \
       --replace-fail '"''${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"' '"''${XDG_DATA_DIRS:-${dataDirs}}"'
+    substituteInPlace bin/hyprchroma \
+      --replace-fail '[[ -e /usr/share/omarchy/bin/omarchy-theme-set-qt ]]' '[[ -e /run/current-system/sw/share/omarchy/bin/omarchy-theme-set-qt ]]'
+    substituteInPlace lib/hyprchroma-filemanager \
+      --replace-fail '/usr/share/dbus-1/services/' '/run/current-system/sw/share/dbus-1/services/' \
+      --replace-fail '/usr/bin/folio' '/run/current-system/sw/bin/folio' \
+      --replace-fail '/usr/bin/nautilus' '/run/current-system/sw/bin/nautilus' \
+      --replace-fail '"/usr/bin/" + $choice' '"/run/current-system/sw/bin/" + $choice'
     substituteInPlace lib/hyprchroma-state \
       --replace-fail 'Path("/usr/share/omarchy/bin")' 'Path("/run/current-system/sw/share/omarchy/bin")' \
       --replace-fail 'or "/usr/share:/usr/local/share"' 'or f"/etc/profiles/per-user/{os.environ.get("USER", "")}/share:{Path.home()}/.nix-profile/share:/run/current-system/sw/share"' \
@@ -103,7 +110,8 @@ stdenvNoCC.mkDerivation {
     substituteInPlace lib/hyprchroma-icons \
       --replace-fail 'Path("/usr/share/omarchy")' 'Path("/run/current-system/sw/share/omarchy")' \
       --replace-fail '"/usr/local/share:/usr/share"' 'f"/etc/profiles/per-user/{os.environ.get("USER", "")}/share:{Path.home()}/.nix-profile/share:/run/current-system/sw/share"' \
-      --replace-fail '/usr/share/pixmaps' '/run/current-system/sw/share/pixmaps'
+      --replace-fail '/usr/share/pixmaps' '/run/current-system/sw/share/pixmaps' \
+      --replace-fail '_OMARCHY_PACKAGED_BIN = Path("/usr/share/omarchy/bin")' '_OMARCHY_PACKAGED_BIN = Path("/run/current-system/sw/share/omarchy/bin")'
     substituteInPlace lib/sync-gtk-theme \
       --replace-fail '"/usr/share/icons/$value"' '"/etc/profiles/per-user/''${USER:-}/share/icons/$value" || -d "$HOME/.nix-profile/share/icons/$value" || -d "/run/current-system/sw/share/icons/$value"' \
       --replace-fail '/usr/share/themes /usr/local/share/themes' '/etc/profiles/per-user/''${USER:-}/share/themes "$HOME/.nix-profile/share/themes" /run/current-system/sw/share/themes'
@@ -165,7 +173,13 @@ stdenvNoCC.mkDerivation {
         + marker,
         1,
     )
-    old = '  settings_key=$(target_key "$target") || fail "unknown target: $target"\n'
+    # The 4.6 refusal is part of the anchor: it must run before the cached exit.
+    old = (
+        '  settings_key=$(target_key "$target") || fail "unknown target: $target"\n'
+        '  if [[ $target == qt-kde && $set_enabled == true ]] && omarchy_themes_qt; then\n'
+        '    fail "Qt and KDE stays off: Omarchy 4.6 themes Qt apps itself (Icons still reaches them)"\n'
+        '  fi\n'
+    )
     assert old in text, "hyprchroma set-enabled block was not found"
     text = text.replace(
         old,
@@ -177,11 +191,29 @@ stdenvNoCC.mkDerivation {
         + '      [[ $status_key == pear ]] && status_key=pearDesktop\n'
         + '      if [[ $set_enabled == true ]]; then\n'
         + '        jq -e --arg key "$status_key" \'.[$key] != null\' "$STATUS_FILE" >/dev/null 2>&1 && exit 0\n'
-        + '      elif [[ $target != dark-reader && $target != qt-kde ]]; then\n'
+        + '      elif [[ $target != dark-reader && ( $target != qt-kde || -e /run/current-system/sw/share/omarchy/bin/omarchy-theme-set-qt ) ]]; then\n'
         + '        exit 0\n'
         + '      fi\n'
         + '    fi\n'
         + '  fi\n',
+        1,
+    )
+    old = (
+        '    if [[ -f $destination && ! -L $destination ]] && cmp -s "$source" "$destination" 2>/dev/null; then\n'
+        '      continue  # already this release\'s\n'
+        '    fi\n'
+    )
+    assert old in text, "install_hooks skip was not found"
+    text = text.replace(
+        old,
+        old
+        + '    # NixOS: a Home Manager link to this package\'s hook is the shipped hook.\n'
+        '    if [[ -L $destination ]]; then\n'
+        '      resolved=$(readlink -f -- "$destination" 2>/dev/null || true)\n'
+        '      if [[ $resolved == /nix/store/* && -f $resolved ]] && cmp -s "$source" "$resolved" 2>/dev/null; then\n'
+        '        continue\n'
+        '      fi\n'
+        '    fi\n',
         1,
     )
     old = '"$HYPRCHROMA_SELF" --target="$name" --set-enabled=false --quiet || true'
@@ -286,6 +318,14 @@ stdenvNoCC.mkDerivation {
         '            if (sage / ".omarchroma-generated").is_file():\n'
         '                remove_tree(sage)\n'
         '        remove_tree(data_dir())', 1)
+    old = '_DEFAULT_SETTINGS = {"icon_set": "reversal", "covers": True, "folder_mode": "accent"}'
+    assert old in text, "icons default settings were not found"
+    text = text.replace(old, old.replace('"reversal"', '"adwaita"'), 1)
+    old = '    if data["icon_set"] not in ICON_SETS:\n        data["icon_set"] = "reversal"\n'
+    assert old in text, "icons set fallback was not found"
+    text = text.replace(old,
+        '    if data["icon_set"] not in ICON_SETS or not set_installed(str(data["icon_set"])):\n'
+        '        data["icon_set"] = "adwaita"\n', 1)
     path.write_text(text)
 
     path = Path("lib/hyprchroma-state")
@@ -302,6 +342,21 @@ stdenvNoCC.mkDerivation {
         '        name = os.path.basename(os.readlink(f"/proc/{pid}/exe")).removesuffix(" (deleted)")\n'
         '        wrapped = re.fullmatch(r"\\.(.+)-wrapped", name)\n'
         '        return wrapped.group(1) if wrapped else name', 1)
+    # A read-only quickCss.css (Home Manager) must not fail the whole sync.
+    for old in ('                atomic_write(real, rest.encode())\n',
+                '            atomic_write(real, new.encode(), None if exists else 0o644)\n'):
+        assert old in text, "vesktop QuickCSS write was not found"
+        indent = old[:len(old) - len(old.lstrip())]
+        text = text.replace(old,
+            f'{indent}try:\n'
+            f'    {old}'
+            f'{indent}except OSError:\n'
+            f'{indent}    notes.append(f"{{path}} could not be written (read-only, e.g. managed by Home Manager); left alone")\n'
+            f'{indent}    continue\n', 1)
+    # Only a folder that was reverted reaches done, so a skipped one is a failure.
+    old = '    if revert:\n        return "reverted", "; ".join(notes)\n'
+    assert old in text, "vesktop revert return was not found"
+    text = text.replace(old, old.replace('return "reverted",', 'return ("failed" if len(done) < len(dirs) else "reverted"),'), 1)
     path.write_text(text)
 
     path = Path("lib/hyprchroma-dark-reader")
@@ -320,7 +375,7 @@ stdenvNoCC.mkDerivation {
     runHook preInstall
 
     install -Dm755 bin/hyprchroma $out/bin/hyprchroma
-    for file in hyprchroma-state hyprchroma-dark-reader hyprchroma-palette sync-gtk-theme sync-qt-kde-theme; do
+    for file in hyprchroma-state hyprchroma-dark-reader hyprchroma-palette sync-gtk-theme sync-qt-kde-theme hyprchroma-filemanager; do
       install -Dm755 "lib/$file" "$out/lib/hyprchroma/$file"
     done
     install -Dm755 lib/hyprchroma-icons "$out/lib/hyprchroma/hyprchroma-icons"
@@ -332,7 +387,9 @@ stdenvNoCC.mkDerivation {
       install -Dm644 "${editorBridges}/$file" "$out/share/hyprchroma/editors/$file"
     done
     install -Dm644 share/pear-theme.css.template $out/share/hyprchroma/pear-theme.css.template
+    install -Dm644 share/vesktop-theme.css.template $out/share/hyprchroma/vesktop-theme.css.template
     install -Dm755 share/hooks/hyprchroma $out/share/hyprchroma/hooks/hyprchroma
+    install -Dm644 share/hooks/hyprchroma.sha256 $out/share/hyprchroma/hooks/hyprchroma.sha256
     install -Dm644 packaging/systemd/hyprchromad.service $out/lib/systemd/user/hyprchromad.service
     install -Dm644 README.md $out/share/doc/hyprchroma/README.md
     install -Dm644 LICENSE $out/share/licenses/hyprchroma/LICENSE
