@@ -79,32 +79,48 @@ omarchy theme set nord
 The theme command is runtime-only. It does not require a rebuild or a second
 declarative theme definition.
 
-## Omarchroma 4.1.0
+## Omarchroma 4.2.0
 
-The package tracks Omarchroma 4.1.0. What it changes on NixOS:
+The package tracks Omarchroma 4.2.0. What it changes on NixOS:
 
 - **Thunderbird:** a new runtime target. Set `programs.nixarchyThemeEngine.targets.thunderbird`
   to `false` to turn it off. It is on by default.
+- **Vesktop (Discord):** a runtime target, on by default
+  (`programs.nixarchyThemeEngine.targets.vesktop`). It keeps one block in
+  Vesktop's `quickCss.css`. If Home Manager manages that file, the write fails
+  and the target reports `failed`.
+- **Qt/KDE:** `programs.nixarchyThemeEngine.targets.qtKde` now defaults to
+  `false`. Omarchy 4.6 and later (current Nixarchy) theme Qt themselves, and
+  Omarchroma refuses the target there; setting it to `true` gives an evaluation
+  warning, and `hyprchromad` still starts. Turning it off reverts earlier
+  Qt/KDE changes at the next service start. Set it to `true` only on an older
+  Omarchy.
 - **GTK4/libadwaita:** apps restyle live, without a restart.
-- **Theme packages:** the GTK target installs `adw-gtk3`. The Qt/KDE target
-  installs Breeze icons.
+- **Theme packages:** the GTK target installs `adw-gtk3`. The Qt/KDE target,
+  when on, installs Breeze icons.
 - **Theme hook:** it hands the sync to the `hyprchromad` service and returns
   at once. The terminal, shell, and editor renderers run inside that sync.
 - **Stale apps:** Omarchroma lists apps that need a restart, with a Dismiss
   button. `restartMode` stays at upstream's default, `off`.
 - **Service limits:** `hyprchromad` runs with memory, task, and CPU weight limits.
 - **Icons:** opt in with `programs.nixarchyThemeEngine.icons.enable = true`.
-  That installs the Reversal and Yaru icon themes and builds the engine with
-  Pillow, NumPy and librsvg. The option only makes Icons available; turn it
-  on in the panel's Icons page. It is off until you do. Icons treats
+  That installs the Yaru icon theme and builds the engine with Pillow, NumPy
+  and librsvg. The default set is Adwaita, and Yaru is available. For the
+  Reversal set (about 1.1 GiB), also set
+  `programs.nixarchyThemeEngine.icons.reversal.enable = true`; without it, a
+  stored Reversal choice falls back to Adwaita. The option only makes Icons
+  available; turn it on in the panel's Icons page. It is off until you do.
+  Icons treats
   `/nix/store` as a trusted source for app covers. Removing the option
   reverts Icons by itself at the next `hyprchromad` start. Before going back
-  to an omatheme version older than this one, switch Icons off in the panel:
-  older versions cannot undo it.
+  to an omatheme version from before Icons, switch Icons off in the panel:
+  those versions cannot undo it.
 
 Not packaged:
 
 - **Arch setup installer and uninstaller:** the NixOS module replaces them.
+- **File manager choice (Folio or Nautilus):** not supported on NixOS yet; the
+  panel does not show it.
 
 ## First release
 
@@ -188,8 +204,8 @@ When Stylix is absent, the runtime engine renders those files itself from the
 active Omarchy palette. The daemon, hooks, menu plugin, and application target
 behavior remain the same.
 
-The current runtime integrations include GTK, Qt/KDE, Dark Reader, Pear Desktop,
-Starship, Bash, Zsh, Fish, Alacritty, Kitty, Foot, Ghostty, and opt-in Flatpak
+The current runtime integrations include GTK, Qt/KDE (before Omarchy 4.6), Dark
+Reader, Pear Desktop, Vesktop, Starship, Bash, Zsh, Fish, Alacritty, Kitty, Foot, Ghostty, and opt-in Flatpak
 support. Shell hooks and terminal wrappers preserve
 Stylix/Home Manager settings while importing mutable files under
 `~/.config/omarchy/runtime/`.
