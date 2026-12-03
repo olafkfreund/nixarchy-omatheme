@@ -115,6 +115,15 @@ test -f "$config/omarchy/runtime/ghostty.conf"
 test -f "$state/hyprchroma/shell.json"
 test -f "$state/hyprchroma/terminals.json"
 foot --check-config --config="$config/omarchy/runtime/foot.ini"
+# foot's cursor is "<text> <cursor>"; swapped, the block is painted in the
+# background color and disappears (nixarchy#2071). It must match kitty's pair.
+kitty_cursor=$(awk '$1 == "cursor" { print $2 }' "$config/omarchy/runtime/kitty.conf")
+kitty_text=$(awk '$1 == "cursor_text_color" { print $2 }' "$config/omarchy/runtime/kitty.conf")
+grep -Fxq "cursor=${kitty_text#\#} ${kitty_cursor#\#}" "$config/omarchy/runtime/foot.ini" || {
+  echo "foot cursor does not match kitty (text ${kitty_text}, cursor ${kitty_cursor}):" >&2
+  grep '^cursor=' "$config/omarchy/runtime/foot.ini" >&2
+  exit 1
+}
 
 grep -Fq 'palette = "hyprchroma"' "$config/omarchy/runtime/starship.toml"
 grep -Fq 'format = "$directory"' "$config/omarchy/runtime/starship.toml"
