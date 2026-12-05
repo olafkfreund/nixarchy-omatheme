@@ -115,6 +115,11 @@ test -f "$config/omarchy/runtime/ghostty.conf"
 test -f "$state/hyprchroma/shell.json"
 test -f "$state/hyprchroma/terminals.json"
 foot --check-config --config="$config/omarchy/runtime/foot.ini"
+# Slot 8 (bright black, SGR 90) is muted, as in Omarchy's templates; the darker
+# background there made dim text, such as eza's `-`, invisible (nixarchy#2142).
+grep -Fxq 'color8 #809090' "$config/omarchy/runtime/kitty.conf"
+grep -Fxq 'bright0=809090' "$config/omarchy/runtime/foot.ini"
+grep -Fxq 'palette = 8=809090' "$config/omarchy/runtime/ghostty.conf"
 # foot's cursor is "<text> <cursor>"; swapped, the block is painted in the
 # background color and disappears (nixarchy#2071). It must match kitty's pair.
 kitty_cursor=$(awk '$1 == "cursor" { print $2 }' "$config/omarchy/runtime/kitty.conf")
