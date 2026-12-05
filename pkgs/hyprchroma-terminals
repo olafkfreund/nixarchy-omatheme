@@ -15,7 +15,7 @@ while IFS=$'\t' read -r key value; do
   [[ -n $key ]] && PALETTE[$key]=$value
 done < <("$HYPRCHROMA_LIB/hyprchroma-palette" --all)
 
-for key in background foreground darker_background bright_foreground selection selection_foreground accent red green yellow blue magenta bright_red bright_green bright_yellow; do
+for key in background foreground darker_background muted bright_foreground selection selection_foreground accent red green yellow blue magenta bright_red bright_green bright_yellow; do
   value=${PALETTE[$key]:-}
   [[ $value =~ ^#[0-9A-Fa-f]{6}$ ]] || {
     printf 'hyprchroma-terminals: invalid palette value for %s\n' "$key" >&2
@@ -50,7 +50,7 @@ color4 ${PALETTE[blue]}
 color5 ${PALETTE[magenta]}
 color6 ${PALETTE[blue]}
 color7 ${PALETTE[foreground]}
-color8 ${PALETTE[darker_background]}
+color8 ${PALETTE[muted]}
 color9 ${PALETTE[bright_red]}
 color10 ${PALETTE[bright_green]}
 color11 ${PALETTE[bright_yellow]}
@@ -78,7 +78,7 @@ regular4=$(without_hash "${PALETTE[blue]}")
 regular5=$(without_hash "${PALETTE[magenta]}")
 regular6=$(without_hash "${PALETTE[blue]}")
 regular7=$(without_hash "${PALETTE[foreground]}")
-bright0=$(without_hash "${PALETTE[darker_background]}")
+bright0=$(without_hash "${PALETTE[muted]}")
 bright1=$(without_hash "${PALETTE[bright_red]}")
 bright2=$(without_hash "${PALETTE[bright_green]}")
 bright3=$(without_hash "${PALETTE[bright_yellow]}")
@@ -106,7 +106,7 @@ palette = 4=$(without_hash "${PALETTE[blue]}")
 palette = 5=$(without_hash "${PALETTE[magenta]}")
 palette = 6=$(without_hash "${PALETTE[blue]}")
 palette = 7=$(without_hash "${PALETTE[foreground]}")
-palette = 8=$(without_hash "${PALETTE[darker_background]}")
+palette = 8=$(without_hash "${PALETTE[muted]}")
 palette = 9=$(without_hash "${PALETTE[bright_red]}")
 palette = 10=$(without_hash "${PALETTE[bright_green]}")
 palette = 11=$(without_hash "${PALETTE[bright_yellow]}")
